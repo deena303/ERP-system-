@@ -3,6 +3,11 @@ import DashboardLayout from '../components/layout/DashboardLayout'
 import { mockDb } from '../data/mockData'
 import { useAuth } from '../context/AuthContext'
 import type { UserRole } from '../types/database'
+import FeeManagementSection from '../components/shared/FeeManagementSection'
+import AdmissionSection from '../components/shared/AdmissionSection'
+import AcademicLifecycleSection from '../components/shared/AcademicLifecycleSection'
+import AnalyticsDashboard from '../components/shared/AnalyticsDashboard'
+import ReportsEngine from '../components/shared/ReportsEngine'
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 function SuperAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }) {
@@ -20,9 +25,9 @@ function SuperAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                 {[
-                    { label: 'Manage Roles', icon: 'fa-user-cog', section: 'manageRoles', color: 'bg-blue-50 text-blue-700' },
+                    { label: 'Manage Faculty', icon: 'fa-user-cog', section: 'facultyMgmt', color: 'bg-blue-50 text-blue-700' },
                     { label: 'Modify Attendance', icon: 'fa-user-edit', section: 'modifyAttendance', color: 'bg-red-50 text-red-700 border border-red-100 shadow-sm shadow-red-100' },
                     { label: 'Audit Logs', icon: 'fa-clipboard-list', section: 'auditLogs', color: 'bg-amber-50 text-amber-800' },
                     { label: 'System Settings', icon: 'fa-cogs', section: 'systemSettings', color: 'bg-slate-100 text-slate-700' },
@@ -36,6 +41,11 @@ function SuperAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }
                         <span className="text-sm font-semibold">{a.label}</span>
                     </button>
                 ))}
+            </div>
+
+            {/* 4️⃣ Website Visit Analytics UI */}
+            <div className="mb-8">
+                <SuperAdminVisitAnalytics />
             </div>
 
             <div className="section-card border-msajce-dark shadow-lg">
@@ -69,76 +79,150 @@ function SuperAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }
     )
 }
 
-// ── Manage Roles ─────────────────────────────────────────────────────────────
-function SuperAdminManageRoles() {
-    const { session } = useAuth()
-    const users = mockDb.users.getAll()
-    const [filter, setFilter] = useState<UserRole | 'all'>('all')
+// ── Website Visit Analytics ────────────────────────────────────────────────────
+function SuperAdminVisitAnalytics() {
+    const [visits, setVisits] = useState({ total: 10452, student: 8200, faculty: 1205, hod: 47 }); // Placeholder state
+    return (
+        <div>
+            <h3 className="text-sm font-bold text-slate-600 uppercase tracking-wider mb-3">Website Visit Analytics</h3>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="erp-card p-4 bg-white border-none shadow-sm shadow-slate-200">
+                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Total Visits</p>
+                    <h3 className="text-2xl font-black text-slate-800">{visits.total.toLocaleString()}</h3>
+                </div>
+                <div className="erp-card p-4 bg-white border-none shadow-sm shadow-slate-200">
+                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Student Visits</p>
+                    <h3 className="text-2xl font-black text-blue-700">{visits.student.toLocaleString()}</h3>
+                </div>
+                <div className="erp-card p-4 bg-white border-none shadow-sm shadow-slate-200">
+                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Faculty Visits</p>
+                    <h3 className="text-2xl font-black text-msajce-mint">{visits.faculty.toLocaleString()}</h3>
+                </div>
+                <div className="erp-card p-4 bg-white border-none shadow-sm shadow-slate-200">
+                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">HOD Visits</p>
+                    <h3 className="text-2xl font-black text-purple-700">{visits.hod.toLocaleString()}</h3>
+                </div>
+            </div>
+        </div>
+    )
+}
 
-    const filteredUsers = filter === 'all' ? users : users.filter(u => u.role === filter)
+// ── Faculty Management UI ────────────────────────────────────────────────────
+function SuperAdminFacultyManagement() {
+    // 1️⃣ Faculty Management UI State
+    const [data, setData] = useState<any[]>([])
+    const [isModalOpen, setIsModalOpen] = useState(false)
+    const [formData, setFormData] = useState({ name: '', email: '', password: '', department: 'Computer Science', role: 'Faculty' })
+    const [editId, setEditId] = useState<string | null>(null)
 
-    const handleRoleChange = (userId: string, newRole: UserRole) => {
-        // Find user by ID internally in a real DB
-        if (!window.confirm(`Are you sure you want to change user ${userId} to ${newRole}?`)) return
+    // 2️⃣ Bulk Faculty Upload UI State
+    const [uploadedFile, setUploadedFile] = useState<File | null>(null)
+    const [previewTable, setPreviewTable] = useState<any[]>([])
 
-        mockDb.audit.log(
-            'role_change',
-            session?.user?.id ?? 'sa-1',
-            `Changed role of user ${userId} to ${newRole}`
-        )
-        alert('Role updated & audited successfully. (Mock runtime only)')
+    // Placeholder API Functions
+    const fetchData = async () => { /* set to empty */ setData([]) }
+    const createFaculty = (e: React.FormEvent) => {
+        e.preventDefault();
+        setData([...data, { id: Date.now().toString(), ...formData }])
+        setIsModalOpen(false)
+    }
+    const updateData = (e: React.FormEvent) => {
+        e.preventDefault();
+        setData(data.map(d => d.id === editId ? { ...d, ...formData } : d))
+        setIsModalOpen(false)
+    }
+    const deleteData = (id: string) => { setData(data.filter(d => d.id !== id)) }
+
+    const uploadFacultyExcel = () => {
+        if (!uploadedFile) return;
+        setData([...data, ...previewTable.map((p, i) => ({ id: `e-${i}`, ...p, department: 'Unassigned' }))])
+        setUploadedFile(null); setPreviewTable([]);
+        alert('Excel Data Uploaded!')
+    }
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+            setUploadedFile(e.target.files[0])
+            setPreviewTable([
+                { name: 'Dr. Jane Smith', email: 'jane@msajce.in', role: 'Faculty' },
+                { name: 'Prof. John Doe', email: 'john@msajce.in', role: 'HOD' }
+            ]) // Fake preview
+        }
+    }
+
+    const openEditModal = (faculty: any) => {
+        setEditId(faculty.id)
+        setFormData({ name: faculty.name, email: faculty.email || '', password: '', department: faculty.department || 'Computer Science', role: faculty.role || 'Faculty' })
+        setIsModalOpen(true)
+    }
+
+    const openAddModal = () => {
+        setEditId(null)
+        setFormData({ name: '', email: '', password: '', department: 'Computer Science', role: 'Faculty' })
+        setIsModalOpen(true)
     }
 
     return (
         <div>
-            <div className="page-header"><h1>Role Management</h1><p>Assign and revoke systemic access privileges</p></div>
-
-            <div className="erp-card p-4 mb-4 bg-slate-50 flex gap-4">
+            <div className="page-header flex justify-between items-end">
                 <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">Filter Role</label>
-                    <select
-                        className="erp-input mt-1 w-48"
-                        value={filter}
-                        onChange={e => setFilter(e.target.value as UserRole | 'all')}
-                    >
-                        <option value="all">All Roles</option>
-                        <option value="student">Student</option>
-                        <option value="faculty">Faculty</option>
-                        <option value="hod">HOD</option>
-                        <option value="junior-admin">Junior Admin</option>
-                        <option value="executive-admin">Executive Admin</option>
-                        <option value="super-admin">Super Admin</option>
-                    </select>
+                    <h1>Faculty Management</h1>
+                    <p>Manage institution faculty and administrative roles</p>
                 </div>
+                <button onClick={openAddModal} className="erp-btn-primary">
+                    <i className="fas fa-plus mr-2"></i> Add Faculty
+                </button>
             </div>
 
+            {/* Bulk Upload UI */}
+            <div className="erp-card p-6 mb-8 bg-blue-50/50 border border-blue-100 flex flex-col gap-4">
+                <h3 className="font-bold text-blue-900"><i className="fas fa-file-excel mr-2 text-green-600"></i>Bulk Faculty Upload</h3>
+                <div className="flex items-center gap-4">
+                    <label className="erp-btn-ghost bg-white border-blue-200 cursor-pointer">
+                        <i className="fas fa-upload mr-2"></i> Import Excel
+                        <input type="file" accept=".xlsx" className="hidden" onChange={handleFileChange} />
+                    </label>
+                    {uploadedFile && <span className="text-sm font-semibold text-slate-700">{uploadedFile.name} ready</span>}
+                </div>
+
+                {previewTable.length > 0 && (
+                    <div className="mt-4">
+                        <p className="text-xs font-bold text-slate-500 mb-2 uppercase">Preview Data</p>
+                        <table className="erp-table m-0">
+                            <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+                            <tbody>
+                                {previewTable.map((r, i) => (
+                                    <tr key={i}><td>{r.name}</td><td>{r.email}</td><td>{r.role}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        <button onClick={uploadFacultyExcel} className="erp-btn-primary mt-4 bg-green-600 hover:bg-green-700">
+                            Upload Data
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* Faculty List */}
             <div className="section-card">
-                <div className="section-card-header"><h3>Active Users ({filteredUsers.length})</h3></div>
-                <div className="section-card-body overflow-x-auto p-0">
+                <div className="section-card-header"><h3>Active Faculty</h3></div>
+                <div className="section-card-body p-0">
                     <table className="erp-table m-0">
-                        <thead><tr><th>User ID / Reg No</th><th>Name</th><th>Department</th><th>Current Role</th><th>Manage</th></tr></thead>
+                        <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Role</th><th>Actions</th></tr></thead>
                         <tbody>
-                            {filteredUsers.map(u => (
-                                <tr key={u.id} className="hover:bg-slate-50">
-                                    <td className="font-mono text-sm text-slate-500">{u.reg_no || u.id}</td>
-                                    <td className="font-bold text-slate-800">{u.name}</td>
-                                    <td className="text-sm font-medium">{u.department || '—'}</td>
+                            {data.length === 0 ? (
+                                <tr><td colSpan={5} className="text-center py-10 font-medium text-slate-400">Data will appear here once available.</td></tr>
+                            ) : data.map(f => (
+                                <tr key={f.id} className="hover:bg-slate-50">
+                                    <td className="font-bold text-slate-800">{f.name}</td>
+                                    <td>{f.email}</td>
+                                    <td>{f.department}</td>
+                                    <td><span className="badge-blue py-1">{f.role}</span></td>
                                     <td>
-                                        <span className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-full uppercase tracking-wider">{u.role}</span>
-                                    </td>
-                                    <td>
-                                        <select
-                                            className="erp-input text-xs py-1 px-2 h-auto"
-                                            value={u.role}
-                                            onChange={e => handleRoleChange(u.id, e.target.value as UserRole)}
-                                        >
-                                            <option value="student">Student</option>
-                                            <option value="faculty">Faculty</option>
-                                            <option value="hod">HOD</option>
-                                            <option value="junior-admin">Jr. Admin</option>
-                                            <option value="executive-admin">Exec. Admin</option>
-                                            <option value="super-admin">Super Admin</option>
-                                        </select>
+                                        <div className="flex gap-2">
+                                            <button onClick={() => openEditModal(f)} className="text-blue-600 hover:bg-blue-50 p-1.5 rounded"><i className="fas fa-edit"></i> Edit</button>
+                                            <button onClick={() => deleteData(f.id)} className="text-red-500 hover:bg-red-50 p-1.5 rounded"><i className="fas fa-trash"></i> Delete</button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -146,6 +230,38 @@ function SuperAdminManageRoles() {
                     </table>
                 </div>
             </div>
+
+            {/* Modal */}
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg">
+                        <h2 className="text-xl font-black mb-4">{editId ? 'Edit Faculty' : 'Add Faculty'}</h2>
+                        <form onSubmit={editId ? updateData : createFaculty} className="space-y-4">
+                            <div><label className="erp-label">Name</label><input type="text" required className="erp-input w-full" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} /></div>
+                            <div><label className="erp-label">Email</label><input type="email" required className="erp-input w-full" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} /></div>
+                            {!editId && <div><label className="erp-label">Password</label><input type="password" required className="erp-input w-full" value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} /></div>}
+                            <div className="flex gap-4">
+                                <div className="flex-1">
+                                    <label className="erp-label">Department</label>
+                                    <select className="erp-input w-full" value={formData.department} onChange={e => setFormData({ ...formData, department: e.target.value })}>
+                                        <option>Computer Science</option><option>Information Technology</option><option>AIML</option>
+                                    </select>
+                                </div>
+                                <div className="flex-1">
+                                    <label className="erp-label">Role</label>
+                                    <select className="erp-input w-full" value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
+                                        <option>Faculty</option><option>Class Advisor</option><option>HOD</option><option>Vice Principal</option><option>Principal</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-3 mt-6">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="erp-btn-ghost">Cancel</button>
+                                <button type="submit" className="erp-btn-primary">Submit</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
@@ -354,10 +470,15 @@ export default function SuperAdminPage() {
     const renderSection = () => {
         switch (activeSection) {
             case 'dashboard': return <SuperAdminDashboard onNavigate={setActiveSection} />
-            case 'manageRoles': return <SuperAdminManageRoles />
+            case 'facultyMgmt': return <SuperAdminFacultyManagement />
             case 'modifyAttendance': return <SuperAdminModifyAttendance />
             case 'auditLogs': return <SuperAdminAuditLogs />
             case 'systemSettings': return <SuperAdminSystemSettings />
+            case 'feeMgmt': return <FeeManagementSection userRole="super-admin" />
+            case 'admissions': return <AdmissionSection userRole="super-admin" />
+            case 'academicLifecycle': return <AcademicLifecycleSection />
+            case 'analytics': return <AnalyticsDashboard />
+            case 'reports': return <ReportsEngine userRole="super-admin" />
             case 'portalAccess': return <SuperAdminPortalAccess />
             default: return <SuperAdminDashboard onNavigate={setActiveSection} />
         }

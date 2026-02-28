@@ -8,6 +8,12 @@ import AnnouncementSection from '../components/admin/AnnouncementSection'
 import FacultyPage from './FacultyPage'
 import ReportsSection from '../components/faculty/ReportsSection'
 import StudentProfileView from '../components/shared/StudentProfileView'
+import ExaminationSection from '../components/shared/ExaminationSection'
+import AdmissionSection from '../components/shared/AdmissionSection'
+import AnalyticsDashboard from '../components/shared/AnalyticsDashboard'
+import FeeManagementSection from '../components/shared/FeeManagementSection'
+import StudentInfoSection from '../components/shared/StudentInfoSection'
+import ReportsEngine from '../components/shared/ReportsEngine'
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 function ExecutiveAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }) {
@@ -33,6 +39,7 @@ function ExecutiveAdminDashboard({ onNavigate }: { onNavigate: (s: string) => vo
                 {[
                     { label: 'Modify Attendance', icon: 'fa-user-edit', section: 'modifyAttendance', color: 'bg-red-50 text-red-700 border border-red-100 shadow-sm shadow-red-100' },
                     { label: 'Overall Attendance', icon: 'fa-chart-pie', section: 'attendance', color: 'bg-msajce-mint/30 text-msajce-dark' },
+                    { label: 'Examination', icon: 'fa-graduation-cap', section: 'results', color: 'bg-indigo-50 text-indigo-800' },
                     { label: 'Student Directory', icon: 'fa-users', section: 'studentInfo', color: 'bg-amber-50 text-amber-800' },
                 ].map(a => (
                     <button
@@ -239,67 +246,6 @@ function ExecutiveAdminModifyAttendance() {
     )
 }
 
-// ── Student Info ─────────────────────────────────────────────────────────────
-function ExecutiveAdminStudentInfo({ onSelectStudent }: { onSelectStudent: (s: any) => void }) {
-    const [filter, setFilter] = useState({ dept: '', year: '' })
-    const students = mockDb.users.getStudents().filter(s =>
-        (!filter.dept || s.department === filter.dept) &&
-        (!filter.year || String(s.year) === filter.year)
-    )
-
-    return (
-        <div>
-            <div className="page-header"><h1>Student Directory</h1></div>
-            <div className="erp-card p-4 mb-4 flex gap-4 flex-wrap bg-slate-50">
-                <select className="erp-input max-w-xs" value={filter.dept} onChange={e => setFilter(p => ({ ...p, dept: e.target.value }))}>
-                    <option value="">All Departments</option>
-                    <option>Computer Science</option>
-                    <option>Electronics</option>
-                    <option>Mechanical</option>
-                </select>
-                <select className="erp-input max-w-xs" value={filter.year} onChange={e => setFilter(p => ({ ...p, year: e.target.value }))}>
-                    <option value="">All Years</option>
-                    {['1', '2', '3', '4'].map(y => <option key={y}>{y}</option>)}
-                </select>
-            </div>
-            <div className="section-card">
-                <div className="section-card-header"><h3>Students ({students.length})</h3></div>
-                <div className="section-card-body overflow-x-auto p-0">
-                    <table className="erp-table m-0" style={{ tableLayout: 'fixed', width: '100%' }}>
-                        <thead>
-                            <tr>
-                                <th style={{ width: '18%' }}>Reg No</th>
-                                <th style={{ width: '25%' }}>Name</th>
-                                <th style={{ width: '25%' }}>Department</th>
-                                <th style={{ width: '12%' }}>Year</th>
-                                <th style={{ width: '20%' }} className="text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {students.map(s => (
-                                <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                                    <td className="font-mono text-slate-500 text-sm">{s.reg_no}</td>
-                                    <td className="font-bold text-slate-800">{s.name}</td>
-                                    <td className="text-sm font-semibold text-slate-600">{s.department}</td>
-                                    <td className="text-sm font-semibold text-slate-600">Year {s.year}</td>
-                                    <td className="text-center">
-                                        <button
-                                            onClick={() => onSelectStudent(s)}
-                                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-msajce-mint/25 text-msajce-dark hover:bg-msajce-mint/50 transition-colors cursor-pointer"
-                                        >
-                                            <i className="fas fa-eye text-[10px]"></i> View Profile
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                            {students.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-slate-500">No students found</td></tr>}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    )
-}
 
 // ── ExecutiveAdminPage (Main) ────────────────────────────────────────────────
 export default function ExecutiveAdminPage() {
@@ -322,9 +268,13 @@ export default function ExecutiveAdminPage() {
             case 'odRequests': return <ODManagementList stage="principal" title="Principal Final OD Approvals" />
             case 'announcements': return <AnnouncementSection />
             case 'attendance': return <ExecutiveAdminAttendance />
+            case 'results': return <ExaminationSection userRole="executive-admin" />
+            case 'admissions': return <AdmissionSection userRole="executive-admin" />
+            case 'analytics': return <AnalyticsDashboard />
             case 'modifyAttendance': return <ExecutiveAdminModifyAttendance />
-            case 'studentInfo': return <ExecutiveAdminStudentInfo onSelectStudent={handleSelectStudent} />
-            case 'reports': return <ReportsSection />
+            case 'studentInfo': return <StudentInfoSection onSelectStudent={handleSelectStudent} />
+            case 'fees': return <FeeManagementSection userRole="executive-admin" />
+            case 'reports': return <ReportsEngine userRole="executive-admin" />
             default: return <ExecutiveAdminDashboard onNavigate={setActiveSection} />
         }
     }

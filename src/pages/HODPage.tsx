@@ -5,30 +5,38 @@ import { useAuth } from '../context/AuthContext'
 import type { TimetablePeriod } from '../types/database'
 import ODManagementList from '../components/admin/ODManagementList'
 import FacultyPage from './FacultyPage'
+import ExaminationSection from '../components/shared/ExaminationSection'
+import FacultyHRSection from '../components/shared/FacultyHRSection'
+import AnalyticsDashboard from '../components/shared/AnalyticsDashboard'
+import ReportsEngine from '../components/shared/ReportsEngine'
+import FeeManagementSection from '../components/shared/FeeManagementSection'
+import StudentInfoSection from '../components/shared/StudentInfoSection'
 import StudentProfileView from '../components/shared/StudentProfileView'
+import StudentUploadSection from '../components/hod/StudentUploadSection'
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
-function HODDashboard({ onNavigate }: { onNavigate: (s: string) => void }) {
+function HODDashboard({ onNavigate, department }: { onNavigate: (s: string) => void, department: string }) {
   const { session } = useAuth()
-  const stats = mockDb.attendance.getDeptStats().find(s => s.dept === session?.user?.department) || mockDb.attendance.getDeptStats()[0]
+  const stats = mockDb.attendance.getDeptStats().find(s => s.dept === department) || mockDb.attendance.getDeptStats()[0]
 
   return (
     <div>
       <div className="page-header">
         <h1>Department Overview</h1>
-        <p>Head of Department Portal | {session?.user?.department}</p>
+        <p>Head of Department Portal | {department}</p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {[
-          { label: 'Timetable Mgmt', icon: 'fa-calendar-alt', section: 'timetable', color: 'bg-msajce-mint/30 text-msajce-dark' },
-          { label: 'Dept Details', icon: 'fa-building', section: 'deptDetails', color: 'bg-blue-50 text-blue-800' },
-          { label: 'Student Info', icon: 'fa-user-graduate', section: 'studentInfo', color: 'bg-amber-50 text-amber-800' },
-          { label: 'Reports', icon: 'fa-chart-bar', section: 'reports', color: 'bg-purple-50 text-purple-800' },
+          { label: 'Timetable Mgmt', icon: 'fa-calendar-alt', sectionId: 'timetable', color: 'bg-msajce-mint/30 text-msajce-dark' },
+          { label: 'Dept Details', icon: 'fa-building', sectionId: 'deptDetails', color: 'bg-blue-50 text-blue-800' },
+          { label: 'Student Upload', icon: 'fa-upload', sectionId: 'studentUpload', color: 'bg-green-50 text-green-800' },
+          { label: 'Student Info', icon: 'fa-user-graduate', sectionId: 'studentInfo', color: 'bg-amber-50 text-amber-800' },
+          { label: 'Announcements', icon: 'fa-bullhorn', sectionId: 'announcements', color: 'bg-purple-50 text-purple-800' },
         ].map(a => (
           <button
-            key={a.section}
-            onClick={() => onNavigate(a.section)}
+            key={a.sectionId}
+            onClick={() => onNavigate(a.sectionId)}
             className={`erp-card p-4 text-center cursor-pointer border-none ${a.color} transition-colors hover:opacity-80`}
           >
             <i className={`fas ${a.icon} text-2xl mb-2 block`} />
@@ -68,6 +76,8 @@ function HODTimetable() {
   const dept = session?.user?.department ?? 'Computer Science'
   const [year, setYear] = useState(3)
   const [day, setDay] = useState('Monday')
+  const [uploadMode, setUploadMode] = useState<'manual' | 'image'>('manual')
+  const [timetableImage, setTimetableImage] = useState<File | null>(null)
 
   const subjects = mockDb.subjects.getByDept(dept)
   const faculty = mockDb.users.getFaculty().filter(f => f.department === dept)
@@ -93,6 +103,15 @@ function HODTimetable() {
       faculty_id: fac?.id || '',
       faculty_name: fac?.name || ''
     } : p))
+  }
+
+  const convertTimetableImage = () => {
+    if (!timetableImage) return
+    alert('Processing image with OCR...')
+    setTimeout(() => {
+      alert('Timetable structure extracted from image!')
+      setUploadMode('manual')
+    }, 1500)
   }
 
   const handleSave = () => {
@@ -137,73 +156,112 @@ function HODTimetable() {
         <p>Real-time sync scheduling system</p>
       </div>
 
-      <div className="erp-card p-6 mb-6">
-        <div className="flex gap-4">
-          <div className="flex-1">
-            <label className="erp-label">Year of Study</label>
-            <select className="erp-input w-full" value={year} onChange={e => setYear(Number(e.target.value))}>
-              {[1, 2, 3, 4].map(y => <option key={y} value={y}>Year {y}</option>)}
-            </select>
-          </div>
-          <div className="flex-1">
-            <label className="erp-label">Day of Week</label>
-            <select className="erp-input w-full" value={day} onChange={e => setDay(e.target.value)}>
-              {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </div>
-        </div>
+      <div className="flex gap-4 mb-6">
+        <button
+          onClick={() => setUploadMode('manual')}
+          className={`px-4 py-2 font-bold rounded-lg ${uploadMode === 'manual' ? 'bg-msajce-mint text-msajce-dark' : 'bg-slate-100 text-slate-500'}`}
+        >
+          Manual Form
+        </button>
+        <button
+          onClick={() => setUploadMode('image')}
+          className={`px-4 py-2 font-bold rounded-lg ${uploadMode === 'image' ? 'bg-msajce-mint text-msajce-dark' : 'bg-slate-100 text-slate-500'}`}
+        >
+          Image Upload (OCR)
+        </button>
       </div>
 
-      <div className="section-card">
-        <div className="section-card-header bg-msajce-mint/20 border-b border-msajce-mint/30">
-          <h3><i className="fas fa-clock mr-2 text-msajce-dark"></i>Schedule Configuration</h3>
-        </div>
-        <div className="section-card-body p-0">
-          <table className="erp-table m-0">
-            <thead>
-              <tr>
-                <th className="w-20 text-center">Hour</th>
-                <th>Subject Mapping</th>
-                <th>Faculty Assignment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {periods.map(p => (
-                <tr key={p.hour} className="hover:bg-slate-50 transition-colors">
-                  <td className="text-center font-black text-msajce-dark bg-slate-50 border-r border-slate-100">{p.hour}</td>
-                  <td className="p-3">
-                    <select
-                      className="erp-input w-full text-sm font-semibold"
-                      value={subjects.find(s => s.code === p.subject_code)?.id || ''}
-                      onChange={e => handleSubjectChange(p.hour, e.target.value)}
-                    >
-                      <option value="">-- Free Period --</option>
-                      {subjects.map(s => <option key={s.id} value={s.id}>{s.code} - {s.name}</option>)}
-                    </select>
-                  </td>
-                  <td className="p-3">
-                    <select
-                      className="erp-input w-full text-sm font-semibold"
-                      value={p.faculty_id || ''}
-                      onChange={e => handleFacultyChange(p.hour, e.target.value)}
-                      disabled={!p.subject_code}
-                    >
-                      <option value="">-- Unassigned --</option>
-                      {faculty.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-            <button className="erp-btn-ghost">Reset Changes</button>
-            <button className="erp-btn-primary" onClick={handleSave}>
-              <i className="fas fa-sync-alt mr-2"></i> Sync Timetable
-            </button>
+      {uploadMode === 'image' ? (
+        <div className="erp-card p-10 text-center border-dashed border-2">
+          <i className="fas fa-image text-8xl text-slate-200 mb-6 block"></i>
+          <h3 className="text-xl font-bold mb-2">Upload Timetable Image</h3>
+          <p className="text-sm text-slate-500 mb-6">Take a photo of the printed timetable and upload it here.</p>
+          <input type="file" accept="image/*" className="hidden" id="timetable-image-upload" onChange={e => setTimetableImage(e.target.files?.[0] || null)} />
+          <div className="flex flex-col items-center gap-4">
+            <label htmlFor="timetable-image-upload" className="erp-btn-ghost cursor-pointer">
+              <i className="fas fa-upload mr-2"></i> Select Image
+            </label>
+            {timetableImage && (
+              <div className="mt-4">
+                <p className="text-sm font-semibold text-slate-700 mb-4">{timetableImage.name}</p>
+                <button onClick={convertTimetableImage} className="erp-btn-primary bg-blue-600 hover:bg-blue-700">
+                  <i className="fas fa-magic mr-2"></i> Extract Data
+                </button>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="erp-card p-6 mb-6">
+            <div className="flex gap-4">
+              <div className="flex-1">
+                <label className="erp-label">Year of Study</label>
+                <select className="erp-input w-full" value={year} onChange={e => setYear(Number(e.target.value))}>
+                  {[1, 2, 3, 4].map(y => <option key={y} value={y}>Year {y}</option>)}
+                </select>
+              </div>
+              <div className="flex-1">
+                <label className="erp-label">Day of Week</label>
+                <select className="erp-input w-full" value={day} onChange={e => setDay(e.target.value)}>
+                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="section-card">
+            <div className="section-card-header bg-msajce-mint/20 border-b border-msajce-mint/30">
+              <h3><i className="fas fa-clock mr-2 text-msajce-dark"></i>Schedule Configuration</h3>
+            </div>
+            <div className="section-card-body p-0">
+              <table className="erp-table m-0">
+                <thead>
+                  <tr>
+                    <th className="w-20 text-center">Hour</th>
+                    <th>Subject Mapping</th>
+                    <th>Faculty Assignment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {periods.map(p => (
+                    <tr key={p.hour} className="hover:bg-slate-50 transition-colors">
+                      <td className="text-center font-black text-msajce-dark bg-slate-50 border-r border-slate-100">{p.hour}</td>
+                      <td className="p-3">
+                        <select
+                          className="erp-input w-full text-sm font-semibold"
+                          value={subjects.find(s => s.code === p.subject_code)?.id || ''}
+                          onChange={e => handleSubjectChange(p.hour, e.target.value)}
+                        >
+                          <option value="">-- Free Period --</option>
+                          {subjects.map(s => <option key={s.id} value={s.id}>{s.code} - {s.name}</option>)}
+                        </select>
+                      </td>
+                      <td className="p-3">
+                        <select
+                          className="erp-input w-full text-sm font-semibold"
+                          value={p.faculty_id || ''}
+                          onChange={e => handleFacultyChange(p.hour, e.target.value)}
+                          disabled={!p.subject_code}
+                        >
+                          <option value="">-- Unassigned --</option>
+                          {faculty.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button className="erp-btn-ghost">Reset Changes</button>
+                <button className="erp-btn-primary" onClick={handleSave}>
+                  <i className="fas fa-sync-alt mr-2"></i> Sync Timetable
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -308,107 +366,81 @@ function HODDeptDetails({ onSelectStudent }: { onSelectStudent: (s: any) => void
   )
 }
 
-// ── Student Info (Directory View) ─────────────────────────────────────────────
-function HODStudentInfo({ onSelectStudent }: { onSelectStudent: (s: any) => void }) {
-  const { session } = useAuth()
-  const [filter, setFilter] = useState({ year: '', section: '', search: '' })
+// ── HOD Announcements ─────────────────────────────────────────────────────────
+function HODAnnouncements() {
+  const [formData, setFormData] = useState({ message: '', target: 'Faculty' })
+  const [messages, setMessages] = useState<any[]>([])
 
-  const students = mockDb.users.getStudents().filter(s =>
-    s.department === session?.user?.department &&
-    (!filter.year || String(s.year) === filter.year) &&
-    (!filter.section || s.section === filter.section) &&
-    (!filter.search ||
-      s.name.toLowerCase().includes(filter.search.toLowerCase()) ||
-      s.reg_no?.toLowerCase().includes(filter.search.toLowerCase())
-    )
-  )
+  const sendAnnouncement = (e: React.FormEvent) => {
+    e.preventDefault()
+    setMessages([{ id: Date.now(), ...formData, date: new Date().toISOString() }, ...messages])
+    setFormData({ message: '', target: 'Faculty' })
+    alert('Announcement broadcasted!')
+  }
 
   return (
     <div>
       <div className="page-header">
-        <h1>Student Directory</h1>
-        <p>Comprehensive student tracking system</p>
+        <h1>Announcements Broadcast</h1>
+        <p>Send official departmental communications</p>
       </div>
 
-      <div className="erp-card p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-1">
-            <label className="erp-label !text-[10px]">Quick Search</label>
-            <div className="relative">
-              <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"></i>
-              <input
-                type="text"
-                className="erp-input w-full pl-10"
-                placeholder="Name or Register No..."
-                value={filter.search}
-                onChange={e => setFilter(prev => ({ ...prev, search: e.target.value }))}
-              />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-1">
+          <div className="erp-card p-6">
+            <h3 className="font-bold mb-4">New Announcement</h3>
+            <form onSubmit={sendAnnouncement}>
+              <div className="mb-4">
+                <label className="erp-label">Target Audience</label>
+                <select className="erp-input w-full" value={formData.target} onChange={e => setFormData({ ...formData, target: e.target.value })}>
+                  <option>Faculty</option>
+                  <option>Students</option>
+                  <option>Both</option>
+                </select>
+              </div>
+              <div className="mb-4">
+                <label className="erp-label">Message</label>
+                <textarea required rows={4} className="erp-input w-full" value={formData.message} onChange={e => setFormData({ ...formData, message: e.target.value })} placeholder="Type your announcement here..."></textarea>
+              </div>
+              <button type="submit" className="erp-btn-primary w-full">
+                <i className="fas fa-paper-plane mr-2"></i> Send Broadcast
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div className="md:col-span-2">
+          <div className="section-card">
+            <div className="section-card-header"><h3>Recent Broadcasts</h3></div>
+            <div className="section-card-body">
+              {messages.length === 0 ? (
+                <p className="text-center py-10 text-slate-400 font-medium">No announcements sent yet.</p>
+              ) : (
+                <div className="space-y-4">
+                  {messages.map(m => (
+                    <div key={m.id} className="p-4 bg-slate-50 border border-slate-100 rounded-xl">
+                      <div className="flex justify-between items-start mb-2">
+                        <span className="badge-blue"><i className="fas fa-users mr-1"></i> {m.target}</span>
+                        <span className="text-xs text-slate-400 font-medium">Just now</span>
+                      </div>
+                      <p className="text-slate-800 text-sm">{m.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
-          <div>
-            <label className="erp-label !text-[10px]">Year</label>
-            <select className="erp-input w-full" value={filter.year} onChange={e => setFilter(prev => ({ ...prev, year: e.target.value }))}>
-              <option value="">All Years</option>
-              {['1', '2', '3', '4'].map(y => <option key={y} value={y}>Year {y}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="erp-label !text-[10px]">Section</label>
-            <select className="erp-input w-full" value={filter.section} onChange={e => setFilter(prev => ({ ...prev, section: e.target.value }))}>
-              <option value="">All Sections</option>
-              {['A', 'B', 'C'].map(s => <option key={s} value={s}>Section {s}</option>)}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div className="section-card">
-        <div className="section-card-header">
-          <h3>Department Students ({students.length})</h3>
-        </div>
-        <div className="section-card-body p-0 overflow-x-auto">
-          <table className="erp-table m-0" style={{ tableLayout: 'fixed', width: '100%' }}>
-            <thead>
-              <tr>
-                <th style={{ width: '18%' }}>Reg No</th>
-                <th style={{ width: '25%' }}>Name</th>
-                <th style={{ width: '25%' }}>Department</th>
-                <th style={{ width: '12%' }}>Year</th>
-                <th style={{ width: '20%' }} className="text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.map(s => (
-                <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="font-mono text-sm text-slate-500">{s.reg_no || 'N/A'}</td>
-                  <td className="font-bold text-slate-800">{s.name}</td>
-                  <td className="text-sm font-semibold text-slate-600">{s.department}</td>
-                  <td className="text-sm font-semibold text-slate-600">Year {s.year}</td>
-                  <td className="text-center">
-                    <button
-                      onClick={() => onSelectStudent(s)}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-msajce-mint/25 text-msajce-dark hover:bg-msajce-mint/50 transition-colors cursor-pointer"
-                    >
-                      <i className="fas fa-eye text-[10px]"></i> View Profile
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {students.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="text-center py-12 text-slate-400 font-bold italic">No students matching your search filters.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>
   )
 }
 
+
 // ── HODPage (Main) ───────────────────────────────────────────────────────────
 export default function HODPage() {
+  const { session } = useAuth()
+  const [department, setDepartment] = useState(session?.user?.department || 'AIML')
   const [activeSection, setActiveSection] = useState('dashboard')
   const [activeMode, setActiveMode] = useState<'native' | 'faculty'>('native')
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null)
@@ -424,13 +456,19 @@ export default function HODPage() {
     }
 
     switch (activeSection) {
-      case 'dashboard': return <HODDashboard onNavigate={setActiveSection} />
+      case 'dashboard': return <HODDashboard onNavigate={setActiveSection} department={department} />
       case 'timetable': return <HODTimetable />
+      case 'examination': return <ExaminationSection userRole="hod" />
+      case 'facultyHR': return <FacultyHRSection userRole="hod" />
+      case 'analytics': return <AnalyticsDashboard />
       case 'deptDetails': return <HODDeptDetails onSelectStudent={handleSelectStudent} />
-      case 'studentInfo': return <HODStudentInfo onSelectStudent={handleSelectStudent} />
-      case 'odRequests': return <ODManagementList stage="hod" title="HOD Level OD Approvals" />
-      case 'reports': return <div className="p-8 text-center text-slate-500"><i className="fas fa-tools text-4xl mb-4 text-slate-300 block"></i>Reports Engine coming soon. Refer to Faculty portal for PDF generation.</div>
-      default: return <HODDashboard onNavigate={setActiveSection} />
+      case 'studentInfo': return <StudentInfoSection onSelectStudent={handleSelectStudent} />
+      case 'studentUpload': return <StudentUploadSection />
+      case 'fees': return <FeeManagementSection userRole="hod" />
+      case 'odRequests': return <ODManagementList stage="hod" title="OD Approval (HOD)" />
+      case 'announcements': return <HODAnnouncements />
+      case 'reports': return <ReportsEngine userRole="hod" />
+      default: return <HODDashboard onNavigate={setActiveSection} department={department} />
     }
   }
 
@@ -448,13 +486,28 @@ export default function HODPage() {
   }
 
   return (
-    <DashboardLayout
-      activeSection={activeSection}
-      onNavigate={setActiveSection}
-      activeMode="native"
-      onModeChange={setActiveMode}
-    >
-      {renderSection()}
-    </DashboardLayout>
+    <div className="flex flex-col h-full">
+      <div className="bg-white border-b border-slate-200 px-8 pt-4 pb-0 flex gap-6 mt-1 flex-shrink-0">
+        {['AIML', 'CSE', 'IT'].map(dept => (
+          <button
+            key={dept}
+            onClick={() => setDepartment(dept)}
+            className={`pb-3 px-2 font-bold text-sm tracking-wide transition-all ${department === dept ? 'border-b-[3px] border-msajce-mint text-msajce-dark' : 'text-slate-500 hover:text-slate-800'}`}
+          >
+            <i className="fas fa-building mr-2 bg-slate-100 p-1.5 rounded text-xs"></i> {dept}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-auto">
+        <DashboardLayout
+          activeSection={activeSection}
+          onNavigate={setActiveSection}
+          activeMode="native"
+          onModeChange={setActiveMode}
+        >
+          {renderSection()}
+        </DashboardLayout>
+      </div>
+    </div>
   )
 }

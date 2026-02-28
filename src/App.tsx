@@ -9,6 +9,10 @@ import HODPage from './pages/HODPage'
 import JuniorAdminPage from './pages/JuniorAdminPage'
 import ExecutiveAdminPage from './pages/ExecutiveAdminPage'
 import SuperAdminPage from './pages/SuperAdminPage'
+import ParentPage from './pages/ParentPage'
+import PublicEnquiry from './pages/PublicEnquiry'
+import PublicStatusTracker from './pages/PublicStatusTracker'
+import AdmissionApplication from './pages/AdmissionApplication'
 import type { UserRole } from './types/database'
 
 // ── Impersonation Banner ────────────────────────────────────────────────────
@@ -23,6 +27,7 @@ function ImpersonationBanner() {
     'junior-admin': 'Vice Principal',
     'executive-admin': 'Principal',
     'super-admin': 'Super Admin',
+    'parent': 'Parent',
   }
 
   return (
@@ -59,6 +64,8 @@ function PortalByRole({ role }: { role: UserRole }) {
       return <ExecutiveAdminPage />
     case 'super-admin':
       return <SuperAdminPage />
+    case 'parent':
+      return <ParentPage />
     default:
       return <Navigate to="/login" replace />
   }
@@ -109,6 +116,9 @@ function AppContent() {
             </PublicRoute>
           }
         />
+        <Route path="/enquiry" element={<PublicEnquiry />} />
+        <Route path="/application-status" element={<PublicStatusTracker />} />
+        <Route path="/apply" element={<AdmissionApplication />} />
         <Route
           path="/dashboard"
           element={

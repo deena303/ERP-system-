@@ -116,6 +116,30 @@ export default function LoginPage() {
             </button>
           </form>
 
+          <div style={styles.divider}>
+            <span style={styles.dividerText}>OR</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/enquiry')}
+            style={styles.admissionBtn}
+          >
+            New Student? Apply for Admission
+          </button>
+
+          <p style={styles.admissionHint}>
+            If you are a new applicant, click above to begin the admission process.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigate('/application-status')}
+            style={styles.statusLink}
+          >
+            Already Applied? Track Application Status
+          </button>
+
           <p style={styles.cardFooter}>
             MSAJCE Result Portal · Academic Year 2025–26
           </p>
@@ -258,5 +282,48 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: 24,
     textAlign: 'center',
     fontWeight: 500,
+  },
+  divider: {
+    width: '100%',
+    textAlign: 'center',
+    borderBottom: '1.5px solid #E2E8F0',
+    lineHeight: '0.1em',
+    margin: '30px 0 20px',
+  },
+  dividerText: {
+    background: '#fff',
+    padding: '0 10px',
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: 700,
+  },
+  admissionBtn: {
+    width: '100%',
+    background: 'transparent',
+    color: '#0B4F3A',
+    border: '2px solid #0B4F3A',
+    borderRadius: 12,
+    padding: '12px',
+    fontSize: 15,
+    fontWeight: 700,
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
+  },
+  admissionHint: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  statusLink: {
+    marginTop: 20,
+    background: 'none',
+    border: 'none',
+    color: '#0B4F3A',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    textUnderlineOffset: '4px',
   },
 }

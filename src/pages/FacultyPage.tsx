@@ -3,6 +3,10 @@ import DashboardLayout from '../components/layout/DashboardLayout'
 import { mockDb } from '../data/mockData'
 import PlanningSection from '../components/faculty/PlanningSection'
 import ReportsSection from '../components/faculty/ReportsSection'
+import InternalMarksSection from '../components/shared/InternalMarksSection'
+import ExaminationSection from '../components/shared/ExaminationSection'
+import FacultyHRSection from '../components/shared/FacultyHRSection'
+
 import { useAuth } from '../context/AuthContext'
 
 // ── Dashboard Overview ───────────────────────────────────────────────────────
@@ -19,15 +23,17 @@ function FacultyDashboard({ onNavigate }: { onNavigate: (s: string) => void }) {
                 {[
                     { label: 'Mark Attendance', icon: 'fa-user-check', section: 'attendance', color: 'bg-msajce-mint/30 text-msajce-dark' },
                     { label: 'Course Planning', icon: 'fa-project-diagram', section: 'planning', color: 'bg-blue-50 text-blue-800' },
+                    { label: 'Internal Marks', icon: 'fa-pen-fancy', section: 'internalMarks', color: 'bg-emerald-50 text-emerald-800' },
+                    { label: 'Examination', icon: 'fa-graduation-cap', section: 'examination', color: 'bg-indigo-50 text-indigo-800' },
                     { label: 'Update Portion', icon: 'fa-book-open', section: 'portion', color: 'bg-amber-50 text-amber-800' },
                     { label: 'Generate Reports', icon: 'fa-file-pdf', section: 'reports', color: 'bg-purple-50 text-purple-800' },
                 ].map(a => (
                     <button
                         key={a.section}
                         onClick={() => onNavigate(a.section)}
-                        className={`erp-card p-4 text-center cursor-pointer border-none ${a.color} transition-colors hover:opacity-80`}
+                        className={`erp - card p - 4 text - center cursor - pointer border - none ${a.color} transition - colors hover: opacity - 80`}
                     >
-                        <i className={`fas ${a.icon} text-2xl mb-2 block`} />
+                        <i className={`fas ${a.icon} text - 2xl mb - 2 block`} />
                         <span className="text-sm font-semibold">{a.label}</span>
                     </button>
                 ))}
@@ -102,7 +108,7 @@ function FacultyAttendance() {
         mockDb.audit.log(
             'attendance_marked',
             session?.user?.id ?? 'f-1',
-            `Marked attendance and updated portion for ${subjects.find(s => s.id === subject)?.name} on ${date}`
+            `Marked attendance and updated portion for ${subjects.find(s => s.id === subject)?.name} on ${date} `
         )
 
         alert('Attendance and Portion tracked successfully!')
@@ -183,11 +189,12 @@ function FacultyAttendance() {
                                                             key={opt}
                                                             disabled={isFrozen}
                                                             onClick={() => setStatus(prev => ({ ...prev, [s.id]: opt }))}
-                                                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${status[s.id] === opt
+                                                            className={`px - 3 py - 1.5 rounded - lg text - xs font - bold border - 2 transition - all disabled: opacity - 50 disabled: cursor - not - allowed ${status[s.id] === opt
                                                                 ? opt === 'present' ? 'bg-msajce-dark border-msajce-dark text-white shadow-md'
                                                                     : opt === 'absent' ? 'bg-msajce-red border-msajce-red text-white shadow-md'
                                                                         : 'bg-blue-500 border-blue-500 text-white shadow-md'
-                                                                : 'border-slate-200 text-slate-500 hover:border-slate-400'}`}
+                                                                : 'border-slate-200 text-slate-500 hover:border-slate-400'
+                                                                } `}
                                                         >
                                                             {opt === 'present' ? 'P' : opt === 'absent' ? 'A' : 'OD'}
                                                         </button>
@@ -291,7 +298,7 @@ function FacultyPortion() {
                                     <span className="text-2xl font-black text-msajce-dark">{p.percentage}%</span>
                                 </div>
                                 <div className="w-full bg-slate-100 rounded-full h-2 mb-2">
-                                    <div className="bg-msajce-dark h-2 rounded-full" style={{ width: `${p.percentage}%` }} />
+                                    <div className="bg-msajce-dark h-2 rounded-full" style={{ width: `${p.percentage}% ` }} />
                                 </div>
                                 <p className="text-xs text-amber-600 font-semibold"><i className="fas fa-hourglass-half mr-1"></i> Remaining: {p.topics_remaining}</p>
                             </div>
@@ -358,12 +365,12 @@ function FacultyStudentInfo() {
                         <div className="space-y-4">
                             <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2">Academic Performance</h3>
                             <div className="flex items-center gap-4">
-                                <div className={`w-16 h-16 rounded-full border-4 flex items-center justify-center ${parseFloat(pct) >= 75 ? 'border-msajce-mint text-[#0E5C43]' : 'border-red-400 text-red-500'}`}>
+                                <div className={`w - 16 h - 16 rounded - full border - 4 flex items - center justify - center ${parseFloat(pct) >= 75 ? 'border-msajce-mint text-[#0E5C43]' : 'border-red-400 text-red-500'} `}>
                                     <span className="font-black text-sm">{pct}%</span>
                                 </div>
                                 <div>
                                     <p className="text-sm font-bold text-slate-700">Cumulative Attendance</p>
-                                    <p className={`text-xs font-bold ${parseFloat(pct) >= 75 ? 'text-[#0E5C43]' : 'text-red-500'}`}>
+                                    <p className={`text - xs font - bold ${parseFloat(pct) >= 75 ? 'text-[#0E5C43]' : 'text-red-500'} `}>
                                         {parseFloat(pct) >= 75 ? '✓ Good Standing' : '⚠ Critical Alert'}
                                     </p>
                                 </div>
@@ -431,6 +438,224 @@ function FacultyStudentInfo() {
     )
 }
 
+// ── Faculty Upload Notes ───────────────────────────────────────────────────────
+function FacultyUploadNotes() {
+    const { session } = useAuth()
+    const [department, setDepartment] = useState(session?.user?.department || 'Computer Science')
+    const [year, setYear] = useState('1')
+    const [subject, setSubject] = useState('')
+    const [file, setFile] = useState<File | null>(null)
+    const [notes, setNotes] = useState<any[]>([])
+    const [isUploading, setIsUploading] = useState(false)
+
+    const subjects = mockDb.subjects.getAll()
+
+    const uploadNotes = () => {
+        if (!file || !subject) {
+            toast.error('Please select subject and file.')
+            return
+        }
+        setIsUploading(true)
+        setTimeout(() => {
+            const newNote = {
+                id: `note-${Date.now()}`,
+                department,
+                year,
+                subject: subjects.find(s => s.id === subject)?.name || subject,
+                fileName: file.name,
+                uploadedAt: new Date().toISOString().split('T')[0]
+            }
+            setNotes(prev => [newNote, ...prev])
+            setFile(null)
+            setIsUploading(false)
+            toast.success('Notes uploaded successfully')
+        }, 1000)
+    }
+
+    return (
+        <div>
+            <div className="page-header">
+                <h1>Material Upload</h1>
+                <p>Distribute notes and study materials to students</p>
+            </div>
+
+            <div className="erp-card p-6 mb-8 border-l-4 border-l-msajce-mint">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <div>
+                        <label className="erp-label">Department</label>
+                        <select className="erp-input w-full" value={department} onChange={e => setDepartment(e.target.value)}>
+                            <option>Computer Science</option>
+                            <option>Electronics</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="erp-label">Year</label>
+                        <select className="erp-input w-full" value={year} onChange={e => setYear(e.target.value)}>
+                            {[1, 2, 3, 4].map(y => <option key={y} value={y}>Year {y}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="erp-label">Subject</label>
+                        <select className="erp-input w-full" value={subject} onChange={e => setSubject(e.target.value)}>
+                            <option value="">Select subject...</option>
+                            {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="erp-label">Select File (PDF/Docs)</label>
+                        <input type="file" className="erp-input w-full p-1.5" onChange={e => setFile(e.target.files?.[0] || null)} />
+                    </div>
+                </div>
+                <div className="flex justify-end">
+                    <button className="erp-btn-primary" onClick={uploadNotes} disabled={isUploading}>
+                        {isUploading ? <><i className="fas fa-spinner fa-spin mr-2"></i> Uploading...</> : <><i className="fas fa-upload mr-2"></i> Upload Document</>}
+                    </button>
+                </div>
+            </div>
+
+            <div className="section-card">
+                <div className="section-card-header bg-slate-50">
+                    <h3>Recent Uploads</h3>
+                </div>
+                <div className="section-card-body p-0">
+                    {notes.length === 0 ? (
+                        <div className="p-8 text-center text-slate-500 font-semibold italic">
+                            <i className="fas fa-folder-open text-3xl mb-3 text-slate-300 block"></i>
+                            Data will appear here once available.
+                        </div>
+                    ) : (
+                        <table className="erp-table m-0">
+                            <thead><tr><th>Date</th><th>Subject</th><th>File Name</th><th>Dept/Year</th></tr></thead>
+                            <tbody>
+                                {notes.map(n => (
+                                    <tr key={n.id}>
+                                        <td className="text-sm font-semibold">{n.uploadedAt}</td>
+                                        <td className="font-bold text-slate-800">{n.subject}</td>
+                                        <td className="text-sm text-blue-600 font-medium">
+                                            <i className="fas fa-file-pdf mr-2 text-red-500"></i>
+                                            {n.fileName}
+                                        </td>
+                                        <td className="text-xs text-slate-500">{n.department} - Year {n.year}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            </div>
+        </div>
+    )
+}
+
+// ── Faculty Announcements ────────────────────────────────────────────────────
+function FacultyAnnouncements() {
+    const { session } = useAuth()
+    const [department, setDepartment] = useState(session?.user?.department || 'Computer Science')
+    const [year, setYear] = useState('all')
+    const [message, setMessage] = useState('')
+    const [announcements, setAnnouncements] = useState<any[]>([])
+    const [isSending, setIsSending] = useState(false)
+
+    const sendFacultyAnnouncement = () => {
+        if (!message.trim()) {
+            toast.error('Message cannot be empty')
+            return
+        }
+        setIsSending(true)
+        setTimeout(() => {
+            const newAnn = {
+                id: `fa-${Date.now()}`,
+                department,
+                year,
+                message,
+                sentAt: new Date().toISOString()
+            }
+            setAnnouncements(prev => [newAnn, ...prev])
+            setMessage('')
+            setIsSending(false)
+            toast.success('Announcement sent successfully')
+        }, 800)
+    }
+
+    return (
+        <div>
+            <div className="page-header">
+                <h1>Faculty Announcements</h1>
+                <p>Broadcast messages to your specific students</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="md:col-span-2 space-y-6">
+                    <div className="erp-card p-6">
+                        <div className="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label className="erp-label">Target Department</label>
+                                <select className="erp-input w-full" value={department} onChange={e => setDepartment(e.target.value)}>
+                                    <option>Computer Science</option>
+                                    <option>Electronics</option>
+                                    <option>IT</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="erp-label">Target Year</label>
+                                <select className="erp-input w-full" value={year} onChange={e => setYear(e.target.value)}>
+                                    <option value="all">Every Year</option>
+                                    <option value="1">Year 1</option>
+                                    <option value="2">Year 2</option>
+                                    <option value="3">Year 3</option>
+                                    <option value="4">Year 4</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div className="mb-4">
+                            <label className="erp-label">Announcement Message</label>
+                            <textarea
+                                className="erp-input w-full h-32"
+                                placeholder="Type your instruction or message for the students..."
+                                value={message}
+                                onChange={e => setMessage(e.target.value)}
+                            />
+                        </div>
+                        <div className="flex justify-between items-center">
+                            <p className="text-xs font-semibold text-amber-600">
+                                <i className="fas fa-info-circle mr-1"></i>
+                                This will send a notification to the mobile app of all targets.
+                            </p>
+                            <button className="erp-btn-primary" onClick={sendFacultyAnnouncement} disabled={isSending}>
+                                {isSending ? <><i className="fas fa-paper-plane fa-spin mr-2"></i> Sending...</> : <><i className="fas fa-bullhorn mr-2"></i> Send Announcement</>}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="space-y-4">
+                    <div className="section-card h-full flex flex-col">
+                        <div className="section-card-header bg-slate-50">
+                            <h3><i className="fas fa-history mr-2"></i> Your Past Broadcasts</h3>
+                        </div>
+                        <div className="flex-1 overflow-y-auto max-h-[400px]">
+                            {announcements.length === 0 ? (
+                                <div className="p-8 text-center text-slate-500 font-semibold italic text-sm">
+                                    Data will appear here once available.
+                                </div>
+                            ) : (
+                                <div className="p-4 space-y-3">
+                                    {announcements.map(a => (
+                                        <div key={a.id} className="p-3 bg-white border border-slate-100 rounded-lg shadow-sm">
+                                            <p className="text-xs font-bold text-msajce-dark mb-1">Target: {a.department} {a.year === 'all' ? '(All Years)' : `(Year ${a.year})`}</p>
+                                            <p className="text-sm text-slate-700 italic">"{a.message}"</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+
 // ── FacultyPage (Main) ───────────────────────────────────────────────────────
 interface FacultyPageProps {
     contentOnly?: boolean
@@ -450,9 +675,15 @@ export default function FacultyPage({ contentOnly, activeSection: externalSectio
             case 'dashboard': return <FacultyDashboard onNavigate={onNavigate} />
             case 'planning': return <PlanningSection />
             case 'attendance': return <FacultyAttendance />
+            case 'internalMarks': return <InternalMarksSection userRole="faculty" />
+
+            case 'examination': return <ExaminationSection userRole="faculty" />
+            case 'facultyHR': return <FacultyHRSection userRole="faculty" />
             case 'portion': return <FacultyPortion />
             case 'studentInfo': return <FacultyStudentInfo />
             case 'reports': return <ReportsSection />
+            case 'uploadNotes': return <FacultyUploadNotes />
+            case 'announcements': return <FacultyAnnouncements />
             default: return <FacultyDashboard onNavigate={onNavigate} />
         }
     }

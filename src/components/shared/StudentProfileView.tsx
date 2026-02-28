@@ -47,6 +47,10 @@ export default function StudentProfileView({ student, onBack }: StudentProfileVi
                             <span className="text-slate-400 font-bold uppercase tracking-wider">Section</span>
                             <span className="text-slate-700 font-bold">{student.section || 'A'}</span>
                         </div>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-slate-400 font-bold uppercase tracking-wider">Email</span>
+                            <span className="text-slate-700 font-bold truncate max-w-[150px]">{student.email}</span>
+                        </div>
                     </div>
                 </div>
 

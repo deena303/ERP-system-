@@ -11,13 +11,14 @@ const PORTAL_LABELS: Record<UserRole, string> = {
   'junior-admin': 'JUNIOR ADMIN',
   'executive-admin': 'EXECUTIVE ADMIN',
   'super-admin': 'SUPER ADMIN',
+  'parent': 'PARENT PORTAL',
 }
 
 // Roles where the notification bell is hidden per FRS
 const HIDE_NOTIFICATIONS: UserRole[] = ['junior-admin', 'executive-admin']
 
 export default function Topbar() {
-  const { session, logout } = useAuth()
+  const { session, logout, startImpersonation } = useAuth()
   const { notifications, unreadCount, markAsRead } = useNotifications()
   const [showNotifs, setShowNotifs] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -92,6 +93,32 @@ export default function Topbar() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Portal Switch Dropdown */}
+        {session?.role === 'super-admin' && (
+          <div className="relative group hidden sm:block">
+            <button className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg text-sm font-bold transition-colors">
+              <i className="fas fa-exchange-alt"></i> Switch Portal
+            </button>
+            <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 hidden group-hover:block overflow-hidden">
+              {[
+                { label: 'Student Portal', role: 'student' },
+                { label: 'Faculty Portal', role: 'faculty' },
+                { label: 'HOD Portal', role: 'hod' },
+                { label: 'VP Portal', role: 'junior-admin' },
+                { label: 'Principal Portal', role: 'executive-admin' }
+              ].map(opt => (
+                <button
+                  key={opt.role}
+                  onClick={() => startImpersonation(opt.role as UserRole)}
+                  className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-msajce-mint hover:text-msajce-dark font-bold"
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

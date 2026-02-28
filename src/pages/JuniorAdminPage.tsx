@@ -7,6 +7,9 @@ import AnnouncementSection from '../components/admin/AnnouncementSection'
 import FacultyPage from './FacultyPage'
 import ReportsSection from '../components/faculty/ReportsSection'
 import StudentProfileView from '../components/shared/StudentProfileView'
+import ExaminationSection from '../components/shared/ExaminationSection'
+import FeeManagementSection from '../components/shared/FeeManagementSection'
+import StudentInfoSection from '../components/shared/StudentInfoSection'
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 function JuniorAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }) {
@@ -127,67 +130,7 @@ function JuniorAdminPortion() {
     )
 }
 
-// ── Student Info ─────────────────────────────────────────────────────────────
-function JuniorAdminStudentInfo({ onSelectStudent }: { onSelectStudent: (s: any) => void }) {
-    const [filter, setFilter] = useState({ dept: '', year: '' })
-    const students = mockDb.users.getStudents().filter(s =>
-        (!filter.dept || s.department === filter.dept) &&
-        (!filter.year || String(s.year) === filter.year)
-    )
 
-    return (
-        <div>
-            <div className="page-header"><h1>Student Directory</h1><p>Search students across all departments</p></div>
-            <div className="erp-card p-4 mb-4 flex gap-4 flex-wrap bg-slate-50">
-                <select className="erp-input max-w-xs" value={filter.dept} onChange={e => setFilter(p => ({ ...p, dept: e.target.value }))}>
-                    <option value="">All Departments</option>
-                    <option>Computer Science</option>
-                    <option>Electronics</option>
-                    <option>Mechanical</option>
-                </select>
-                <select className="erp-input max-w-xs" value={filter.year} onChange={e => setFilter(p => ({ ...p, year: e.target.value }))}>
-                    <option value="">All Years</option>
-                    {['1', '2', '3', '4'].map(y => <option key={y}>{y}</option>)}
-                </select>
-            </div>
-            <div className="section-card">
-                <div className="section-card-header"><h3>Enrolled Students ({students.length})</h3></div>
-                <div className="section-card-body overflow-x-auto p-0">
-                    <table className="erp-table m-0" style={{ tableLayout: 'fixed', width: '100%' }}>
-                        <thead>
-                            <tr>
-                                <th style={{ width: '18%' }}>Reg No</th>
-                                <th style={{ width: '25%' }}>Name</th>
-                                <th style={{ width: '25%' }}>Department</th>
-                                <th style={{ width: '12%' }}>Year</th>
-                                <th style={{ width: '20%' }} className="text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {students.map(s => (
-                                <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                                    <td className="font-mono text-slate-500 text-sm">{s.reg_no}</td>
-                                    <td className="font-bold text-slate-800">{s.name}</td>
-                                    <td className="text-sm font-semibold text-slate-600">{s.department}</td>
-                                    <td className="text-sm font-semibold text-slate-600">Year {s.year}</td>
-                                    <td className="text-center">
-                                        <button
-                                            onClick={() => onSelectStudent(s)}
-                                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-msajce-mint/25 text-msajce-dark hover:bg-msajce-mint/50 transition-colors cursor-pointer"
-                                        >
-                                            <i className="fas fa-eye text-[10px]"></i> View Profile
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                            {students.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-slate-500">No students found</td></tr>}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    )
-}
 
 // ── JuniorAdminPage (Main) ───────────────────────────────────────────────────
 export default function JuniorAdminPage() {
@@ -208,10 +151,12 @@ export default function JuniorAdminPage() {
         switch (activeSection) {
             case 'dashboard': return <JuniorAdminDashboard onNavigate={setActiveSection} />
             case 'attendance': return <JuniorAdminAttendance />
+            case 'results': return <ExaminationSection userRole="junior-admin" />
             case 'portion': return <JuniorAdminPortion />
             case 'odRequests': return <ODManagementList stage="vp" title="Vice Principal OD Approvals" />
             case 'announcements': return <AnnouncementSection />
-            case 'studentInfo': return <JuniorAdminStudentInfo onSelectStudent={handleSelectStudent} />
+            case 'studentInfo': return <StudentInfoSection onSelectStudent={handleSelectStudent} />
+            case 'fees': return <FeeManagementSection userRole="junior-admin" />
             case 'reports': return <ReportsSection />
             default: return <JuniorAdminDashboard onNavigate={setActiveSection} />
         }

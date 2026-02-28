@@ -24,7 +24,7 @@ export default function SingleODSection() {
         }
 
         mockDb.od.submit(formData, user)
-        toast.success('OD Request submitted to Class Advisor!')
+        toast.success('OD Request submitted to HOD!')
         setFormData({ event_name: '', from_date: '', to_date: '', proof_url: '' })
     }
 
