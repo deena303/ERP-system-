@@ -1,22 +1,62 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { mockDb } from '../../data/mockData'
 import { useAuth } from '../../context/AuthContext'
 import { toast } from 'react-hot-toast'
 import type { ODRequest } from '../../types/database'
 import { format } from 'date-fns'
 
+/** Safely format a date string; returns a fallback on invalid input. */
+function safeFormatDate(dateStr: string, fmt: string): string {
+    try {
+        const d = new Date(dateStr)
+        if (isNaN(d.getTime())) return dateStr || 'N/A'
+        return format(d, fmt)
+    } catch {
+        return dateStr || 'N/A'
+    }
+}
+
 export default function ClassAdvisorSection() {
     const { session } = useAuth()
-    const [requests, setRequests] = useState<ODRequest[]>(mockDb.od.getByStage('hod'))
+    const [requests, setRequests] = useState<ODRequest[]>([])
     const [selectedOD, setSelectedOD] = useState<ODRequest | null>(null)
     const [rejectionReason, setRejectionReason] = useState('')
     const [showRejectModal, setShowRejectModal] = useState(false)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+
+    /** Fetch pending OD requests with error handling. */
+    const fetchRequests = useCallback(() => {
+        try {
+            const data = mockDb.od.getByStage('hod')
+            setRequests(data)
+            setError(null)
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Failed to load OD requests'
+            setError(message)
+            toast.error(message)
+        } finally {
+            setLoading(false)
+        }
+    }, [])
+
+    useEffect(() => {
+        fetchRequests()
+    }, [fetchRequests])
 
     const handleApprove = (id: string) => {
-        if (!session?.user?.id) return
-        mockDb.od.approve(id, session.user.id)
-        toast.success('Approved and forwarded to HOD!')
-        setRequests(mockDb.od.getByStage('hod'))
+        if (!session?.user?.id) {
+            toast.error('User session not found. Please log in again.')
+            return
+        }
+        try {
+            mockDb.od.approve(id, session.user.id)
+            toast.success('Approved and forwarded to HOD!')
+            fetchRequests()
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Failed to approve OD request'
+            toast.error(message)
+        }
     }
 
     const handleReject = () => {
@@ -24,12 +64,17 @@ export default function ClassAdvisorSection() {
             toast.error('Rejection reason is mandatory')
             return
         }
-        mockDb.od.reject(selectedOD.id, session.user.id, rejectionReason)
-        toast.error('OD Request Rejected')
-        setShowRejectModal(false)
-        setRejectionReason('')
-        setSelectedOD(null)
-        setRequests(mockDb.od.getByStage('hod'))
+        try {
+            mockDb.od.reject(selectedOD.id, session.user.id, rejectionReason)
+            toast.error('OD Request Rejected')
+            setShowRejectModal(false)
+            setRejectionReason('')
+            setSelectedOD(null)
+            fetchRequests()
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Failed to reject OD request'
+            toast.error(message)
+        }
     }
 
     return (
@@ -45,7 +90,24 @@ export default function ClassAdvisorSection() {
                     <span className="badge-primary">{requests.length} Pending</span>
                 </div>
 
-                {requests.length === 0 ? (
+                {loading ? (
+                    <div className="p-12 text-center">
+                        <i className="fas fa-circle-notch fa-spin text-4xl text-msajce-mint mb-4"></i>
+                        <p className="font-bold text-slate-500">Loading OD requests...</p>
+                    </div>
+                ) : error ? (
+                    <div className="p-12 text-center text-red-500 bg-red-50 rounded-2xl border border-dashed border-red-200">
+                        <i className="fas fa-exclamation-triangle text-4xl mb-4"></i>
+                        <p className="font-semibold text-lg">Failed to Load Requests</p>
+                        <p className="text-sm mb-4">{error}</p>
+                        <button
+                            onClick={fetchRequests}
+                            className="px-6 py-2.5 bg-msajce-dark text-white rounded-xl font-bold text-sm hover:bg-msajce-mint hover:text-msajce-dark transition-all shadow-md"
+                        >
+                            <i className="fas fa-redo mr-2"></i> Retry
+                        </button>
+                    </div>
+                ) : requests.length === 0 ? (
                     <div className="p-12 text-center text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                         <i className="fas fa-check-circle text-4xl mb-4 text-emerald-500"></i>
                         <p className="font-semibold text-lg">Clean Slate!</p>
@@ -71,7 +133,7 @@ export default function ClassAdvisorSection() {
                                                 <p className="text-xs font-black text-msajce-dark uppercase tracking-widest mb-1">Reason for OD</p>
                                                 <p className="text-slate-700 font-bold">{req.event_name}</p>
                                                 <div className="flex items-center gap-4 mt-3 text-xs text-slate-500 font-bold">
-                                                    <span><i className="far fa-calendar-alt mr-2 text-msajce-mint"></i> {format(new Date(req.from_date), 'dd MMM yyyy')} - {format(new Date(req.to_date), 'dd MMM yyyy')}</span>
+                                                    <span><i className="far fa-calendar-alt mr-2 text-msajce-mint"></i> {safeFormatDate(req.from_date, 'dd MMM yyyy')} - {safeFormatDate(req.to_date, 'dd MMM yyyy')}</span>
                                                     {req.proof_url && (
                                                         <a href={req.proof_url} target="_blank" rel="noreferrer" className="text-msajce-mint hover:underline">
                                                             <i className="fas fa-file-alt mr-2"></i> View Proof
