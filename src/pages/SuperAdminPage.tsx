@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { mockDb } from '../data/mockData'
 import { useAuth } from '../context/AuthContext'
@@ -8,6 +8,8 @@ import AdmissionSection from '../components/shared/AdmissionSection'
 import AcademicLifecycleSection from '../components/shared/AcademicLifecycleSection'
 import AnalyticsDashboard from '../components/shared/AnalyticsDashboard'
 import ReportsEngine from '../components/shared/ReportsEngine'
+import * as XLSX from 'xlsx'
+import toast from 'react-hot-toast'
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 function SuperAdminDashboard({ onNavigate }: { onNavigate: (s: string) => void }) {
@@ -107,20 +109,132 @@ function SuperAdminVisitAnalytics() {
     )
 }
 
+// ── Faculty Row Type ─────────────────────────────────────────────────────────
+interface FacultyRow {
+    name: string
+    email: string
+    role: string
+    department?: string
+}
+
+const FACULTY_MAX_FILE_SIZE_MB = 10
+const FACULTY_ALLOWED_TYPES = [
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel',
+]
+
+function mapFacultyHeader(header: string): keyof FacultyRow | null {
+    const normalized = header.toString().trim().toLowerCase().replace(/[\s_\-]+/g, '_')
+    if (['name', 'faculty_name', 'full_name', 'fullname'].includes(normalized)) return 'name'
+    if (['email', 'email_id', 'email_address', 'mail'].includes(normalized)) return 'email'
+    if (['role', 'designation', 'position', 'title'].includes(normalized)) return 'role'
+    if (['department', 'dept', 'branch'].includes(normalized)) return 'department'
+    return null
+}
+
+async function parseFacultyXlsx(file: File): Promise<{ rows: FacultyRow[]; errors: string[] }> {
+    const errors: string[] = []
+    const rows: FacultyRow[] = []
+
+    try {
+        const buffer = await file.arrayBuffer()
+        const workbook = XLSX.read(buffer, { type: 'array' })
+
+        if (workbook.SheetNames.length === 0) {
+            return { rows: [], errors: ['The Excel file contains no sheets'] }
+        }
+
+        const sheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[sheetName]
+        const jsonData = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' })
+
+        if (jsonData.length === 0) {
+            return { rows: [], errors: ['The Excel file contains no data rows'] }
+        }
+
+        const firstRow = jsonData[0]
+        const headerMapping: Record<string, keyof FacultyRow> = {}
+        let hasName = false
+        let hasEmail = false
+
+        for (const key of Object.keys(firstRow)) {
+            const field = mapFacultyHeader(key)
+            if (field) {
+                headerMapping[key] = field
+                if (field === 'name') hasName = true
+                if (field === 'email') hasEmail = true
+            }
+        }
+
+        if (!hasName || !hasEmail) {
+            const keys = Object.keys(firstRow)
+            if (keys.length >= 2) {
+                headerMapping[keys[0]] = 'name'
+                headerMapping[keys[1]] = 'email'
+                if (keys.length >= 3) headerMapping[keys[2]] = 'role'
+                if (keys.length >= 4) headerMapping[keys[3]] = 'department'
+                errors.push('Headers not recognized. Using positional mapping: Col1=Name, Col2=Email, Col3=Role, Col4=Department')
+            } else {
+                return { rows: [], errors: ['Could not identify required columns (Name, Email). Ensure headers are present.'] }
+            }
+        }
+
+        const seenEmails = new Set<string>()
+        for (let i = 0; i < jsonData.length; i++) {
+            const raw = jsonData[i]
+            const faculty: FacultyRow = { name: '', email: '', role: 'Faculty' }
+
+            for (const [key, field] of Object.entries(headerMapping)) {
+                const value = String(raw[key] ?? '').trim()
+                if (field === 'name') faculty.name = value
+                else if (field === 'email') faculty.email = value
+                else if (field === 'role') faculty.role = value || 'Faculty'
+                else if (field === 'department') faculty.department = value
+            }
+
+            if (!faculty.name || faculty.name.length === 0) {
+                errors.push(`Row ${i + 1}: Faculty name is required`)
+                continue
+            }
+            if (!faculty.email || faculty.email.length === 0) {
+                errors.push(`Row ${i + 1}: Email is required`)
+                continue
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(faculty.email)) {
+                errors.push(`Row ${i + 1}: Invalid email "${faculty.email}"`)
+                continue
+            }
+            if (seenEmails.has(faculty.email.toLowerCase())) {
+                errors.push(`Row ${i + 1}: Duplicate email "${faculty.email}" skipped`)
+                continue
+            }
+
+            seenEmails.add(faculty.email.toLowerCase())
+            rows.push(faculty)
+        }
+    } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unknown error reading Excel file'
+        return { rows: [], errors: [`Failed to parse Excel file: ${message}`] }
+    }
+
+    return { rows, errors }
+}
+
 // ── Faculty Management UI ────────────────────────────────────────────────────
 function SuperAdminFacultyManagement() {
-    // 1️⃣ Faculty Management UI State
-    const [data, setData] = useState<any[]>([])
+    // Faculty Management UI State
+    const [data, setData] = useState<{ id: string; name: string; email: string; department: string; role: string }[]>([])
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [formData, setFormData] = useState({ name: '', email: '', password: '', department: 'Computer Science', role: 'Faculty' })
     const [editId, setEditId] = useState<string | null>(null)
 
-    // 2️⃣ Bulk Faculty Upload UI State
+    // Bulk Faculty Upload UI State
     const [uploadedFile, setUploadedFile] = useState<File | null>(null)
-    const [previewTable, setPreviewTable] = useState<any[]>([])
+    const [previewTable, setPreviewTable] = useState<FacultyRow[]>([])
+    const [uploadErrors, setUploadErrors] = useState<string[]>([])
+    const [isParsingFile, setIsParsingFile] = useState(false)
+    const fileInputRef = useRef<HTMLInputElement>(null)
 
-    // Placeholder API Functions
-    const fetchData = async () => { /* set to empty */ setData([]) }
     const createFaculty = (e: React.FormEvent) => {
         e.preventDefault();
         setData([...data, { id: Date.now().toString(), ...formData }])
@@ -134,19 +248,59 @@ function SuperAdminFacultyManagement() {
     const deleteData = (id: string) => { setData(data.filter(d => d.id !== id)) }
 
     const uploadFacultyExcel = () => {
-        if (!uploadedFile) return;
-        setData([...data, ...previewTable.map((p, i) => ({ id: `e-${i}`, ...p, department: 'Unassigned' }))])
-        setUploadedFile(null); setPreviewTable([]);
-        alert('Excel Data Uploaded!')
+        if (previewTable.length === 0) return;
+        setData([...data, ...previewTable.map((p, i) => ({ id: `e-${Date.now()}-${i}`, name: p.name, email: p.email, department: p.department || 'Unassigned', role: p.role }))])
+        toast.success(`Successfully uploaded ${previewTable.length} faculty member${previewTable.length > 1 ? 's' : ''}!`)
+        setUploadedFile(null); setPreviewTable([]); setUploadErrors([])
+        if (fileInputRef.current) fileInputRef.current.value = ''
     }
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files.length > 0) {
-            setUploadedFile(e.target.files[0])
-            setPreviewTable([
-                { name: 'Dr. Jane Smith', email: 'jane@msajce.in', role: 'Faculty' },
-                { name: 'Prof. John Doe', email: 'john@msajce.in', role: 'HOD' }
-            ]) // Fake preview
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        setUploadedFile(null)
+        setPreviewTable([])
+        setUploadErrors([])
+
+        if (!e.target.files || e.target.files.length === 0) return
+        const file = e.target.files[0]
+
+        // Validate file type
+        if (!FACULTY_ALLOWED_TYPES.includes(file.type) && !file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
+            toast.error('Invalid file type. Please upload an .xlsx or .xls file.')
+            return
+        }
+
+        // Validate file size
+        if (file.size > FACULTY_MAX_FILE_SIZE_MB * 1024 * 1024) {
+            toast.error(`File too large. Maximum size is ${FACULTY_MAX_FILE_SIZE_MB}MB.`)
+            return
+        }
+
+        if (file.size === 0) {
+            toast.error('The selected file is empty.')
+            return
+        }
+
+        setUploadedFile(file)
+        setIsParsingFile(true)
+
+        try {
+            const { rows, errors } = await parseFacultyXlsx(file)
+            setPreviewTable(rows)
+            setUploadErrors(errors)
+
+            if (rows.length > 0) {
+                toast.success(`Parsed ${rows.length} faculty record${rows.length > 1 ? 's' : ''} from Excel`)
+            } else {
+                toast.error('No valid faculty records found in the file')
+            }
+
+            if (errors.length > 0) {
+                toast(`${errors.length} warning${errors.length > 1 ? 's' : ''} during parsing`, { icon: '\u26a0\ufe0f' })
+            }
+        } catch {
+            toast.error('Failed to read the Excel file. It may be corrupted.')
+        } finally {
+            setIsParsingFile(false)
         }
     }
 
@@ -177,27 +331,67 @@ function SuperAdminFacultyManagement() {
             {/* Bulk Upload UI */}
             <div className="erp-card p-6 mb-8 bg-blue-50/50 border border-blue-100 flex flex-col gap-4">
                 <h3 className="font-bold text-blue-900"><i className="fas fa-file-excel mr-2 text-green-600"></i>Bulk Faculty Upload</h3>
+                <p className="text-xs text-slate-500">Upload an Excel file with columns: Name, Email, Role, Department (max {FACULTY_MAX_FILE_SIZE_MB}MB)</p>
                 <div className="flex items-center gap-4">
                     <label className="erp-btn-ghost bg-white border-blue-200 cursor-pointer">
                         <i className="fas fa-upload mr-2"></i> Import Excel
-                        <input type="file" accept=".xlsx" className="hidden" onChange={handleFileChange} />
+                        <input ref={fileInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFileChange} />
                     </label>
-                    {uploadedFile && <span className="text-sm font-semibold text-slate-700">{uploadedFile.name} ready</span>}
+                    {uploadedFile && (
+                        <div className="flex items-center gap-3">
+                            <span className="text-sm font-semibold text-slate-700">
+                                <i className="fas fa-file-excel mr-1 text-green-600"></i>
+                                {uploadedFile.name}
+                                <span className="text-slate-400 ml-1">({(uploadedFile.size / 1024).toFixed(1)} KB)</span>
+                            </span>
+                            <button onClick={() => { setUploadedFile(null); setPreviewTable([]); setUploadErrors([]); if (fileInputRef.current) fileInputRef.current.value = '' }} className="text-xs text-red-500 hover:text-red-700 font-semibold">
+                                <i className="fas fa-times mr-1"></i>Remove
+                            </button>
+                        </div>
+                    )}
+                    {isParsingFile && (
+                        <span className="text-sm text-slate-500"><i className="fas fa-circle-notch fa-spin mr-2"></i>Parsing...</span>
+                    )}
                 </div>
 
+                {uploadErrors.length > 0 && (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                        <h4 className="text-xs font-bold text-amber-800 mb-1">
+                            <i className="fas fa-exclamation-triangle mr-1"></i>
+                            {uploadErrors.length} Warning{uploadErrors.length > 1 ? 's' : ''}
+                        </h4>
+                        <ul className="text-xs text-amber-700 space-y-0.5 max-h-24 overflow-y-auto">
+                            {uploadErrors.map((err, i) => (
+                                <li key={i}>- {err}</li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+
                 {previewTable.length > 0 && (
-                    <div className="mt-4">
-                        <p className="text-xs font-bold text-slate-500 mb-2 uppercase">Preview Data</p>
-                        <table className="erp-table m-0">
-                            <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
-                            <tbody>
-                                {previewTable.map((r, i) => (
-                                    <tr key={i}><td>{r.name}</td><td>{r.email}</td><td>{r.role}</td></tr>
-                                ))}
-                            </tbody>
-                        </table>
+                    <div className="mt-2">
+                        <p className="text-xs font-bold text-slate-500 mb-2 uppercase">Preview Data ({previewTable.length} record{previewTable.length > 1 ? 's' : ''})</p>
+                        <div className="overflow-x-auto">
+                            <table className="erp-table m-0">
+                                <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Department</th></tr></thead>
+                                <tbody>
+                                    {previewTable.slice(0, 10).map((r, i) => (
+                                        <tr key={i}>
+                                            <td className="text-xs text-slate-400">{i + 1}</td>
+                                            <td className="font-bold text-slate-800">{r.name}</td>
+                                            <td>{r.email}</td>
+                                            <td><span className="badge-blue py-1">{r.role}</span></td>
+                                            <td>{r.department || 'Unassigned'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        {previewTable.length > 10 && (
+                            <p className="text-xs text-slate-400 mt-1">Showing first 10 of {previewTable.length}</p>
+                        )}
                         <button onClick={uploadFacultyExcel} className="erp-btn-primary mt-4 bg-green-600 hover:bg-green-700">
-                            Upload Data
+                            <i className="fas fa-cloud-upload-alt mr-2"></i>Upload {previewTable.length} Faculty
                         </button>
                     </div>
                 )}
